@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { Routes, Route, Link, useNavigate, Navigate } from "react-router-dom";
+import { Routes, Route, Link, useNavigate, useParams, Navigate } from "react-router-dom";
 import { api } from "./api";
 
 const Ctx = createContext();
@@ -20,6 +20,8 @@ function Navbar() {
           {user?.role === "buyer" && <Link className="nav-link" to="/cart">Cart ({cart.length})</Link>}
           {user?.role === "buyer" && <Link className="nav-link" to="/orders">My Orders</Link>}
           {user?.role === "farmer" && <Link className="nav-link" to="/dashboard">Dashboard</Link>}
+          {user && <Link className="nav-link d-flex align-items-center gap-1" to="/profile">
+          {user.avatar ? <img src={user.avatar} alt="" width="26" height="26" className="rounded-circle" style={{ objectFit: "cover" }} /> : "👤"} Profile</Link>}
           {user ? <button className="btn btn-sm btn-light ms-2" onClick={logout}>Logout ({user.username})</button>
                 : <><Link className="nav-link" to="/login">Login</Link><Link className="nav-link" to="/register">Register</Link></>}
         </div>
@@ -129,14 +131,14 @@ function Login() {
         <input className="form-control mb-2" placeholder="Username" value={f.username} onChange={e => setF({ ...f, username: e.target.value })} required />
         <input className="form-control mb-3" type="password" placeholder="Password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} required />
         <button className="btn btn-success w-100">Login</button>
-      </form>
+      </form>      <div className="mt-3 text-center"><Link to="/forgot">Forgot password?</Link></div>
     </div>
   );
 }
 
 function Register() {
   const nav = useNavigate();
-  const [f, setF] = useState({ username: "", password: "", role: "buyer", phone: "", location: "" }); const [err, setErr] = useState("");
+  const [f, setF] = useState({ username: "", email: "", password: "", role: "buyer", phone: "", location: "" }); const [err, setErr] = useState("");
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const submit = async e => { e.preventDefault(); try { await api("/register/", { method: "POST", body: f }); nav("/login"); } catch (x) { setErr(x.message); } };
   return (
@@ -145,6 +147,7 @@ function Register() {
       <form onSubmit={submit}>
         <select className="form-select mb-2" value={f.role} onChange={set("role")}><option value="buyer">I want to buy produce</option><option value="farmer">I am a farmer</option></select>
         <input className="form-control mb-2" placeholder="Username" value={f.username} onChange={set("username")} required />
+        <input className="form-control mb-2" type="email" placeholder="Email (for password reset)" value={f.email} onChange={set("email")} required />
         <input className="form-control mb-2" type="password" placeholder="Password (min 6)" value={f.password} onChange={set("password")} required />
         <input className="form-control mb-2" placeholder="Phone (07XXXXXXXX)" value={f.phone} onChange={set("phone")} required />
         <input className="form-control mb-3" placeholder="Location (e.g. Kisii)" value={f.location} onChange={set("location")} />
@@ -284,7 +287,88 @@ function Dashboard() {
     </div>
   );
 }
+function ForgotPassword() {
+  const [email, setEmail] = useState(""); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  const submit = async e => {
+    e.preventDefault(); setErr(""); setMsg("");
+    try { const r = await api("/password-reset/", { method: "POST", body: { email } }); setMsg(r.detail); } catch (x) { setErr(x.message); }
+  };
+  return (
+    <div className="container" style={{ maxWidth: 420 }}>
+      <h3>Forgot password</h3><Alert msg={err} /><Alert msg={msg} type="success" />
+      <form onSubmit={submit}>
+        <input className="form-control mb-3" type="email" placeholder="Your account email" value={email} onChange={e => setEmail(e.target.value)} required />
+        <button className="btn btn-success w-100">Send reset link</button>
+      </form>
+    </div>
+  );
+}
 
+function ResetPassword() {
+  const { uid, token } = useParams(); const nav = useNavigate();
+  const [pw, setPw] = useState(""); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
+  const submit = async e => {
+    e.preventDefault(); setErr("");
+    try { const r = await api("/password-reset/confirm/", { method: "POST", body: { uid, token, new_password: pw } }); setMsg(r.detail); setTimeout(() => nav("/login"), 1500); }
+    catch (x) { setErr(x.message); }
+  };
+  return (
+    <div className="container" style={{ maxWidth: 420 }}>
+      <h3>Set a new password</h3><Alert msg={err} /><Alert msg={msg} type="success" />
+      <form onSubmit={submit}>
+        <input className="form-control mb-3" type="password" placeholder="New password (min 6)" value={pw} onChange={e => setPw(e.target.value)} required />
+        <button className="btn btn-success w-100">Save password</button>
+      </form>
+    </div>
+  );
+}
+
+function Profile() {
+  const { user, setUser } = useApp();
+  const [f, setF] = useState({ email: user.email || "", phone: user.phone || "", location: user.location || "" });
+  const [img, setImg] = useState(null); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  const [pw, setPw] = useState({ old_password: "", new_password: "" }); const [pwMsg, setPwMsg] = useState(""); const [pwErr, setPwErr] = useState("");
+  const set = k => e => setF({ ...f, [k]: e.target.value });
+  const save = async e => {
+    e.preventDefault(); setMsg(""); setErr("");
+    const form = new FormData(); Object.entries(f).forEach(([k, v]) => form.append(k, v)); if (img) form.append("avatar", img);
+    try { const u = await api("/me/", { method: "PATCH", form }); setUser(u); setF({ email: u.email, phone: u.phone, location: u.location }); setImg(null); setMsg("Profile updated."); }
+    catch (x) { setErr(x.message); }
+  };
+  const changePw = async e => {
+    e.preventDefault(); setPwMsg(""); setPwErr("");
+    try { const r = await api("/me/password/", { method: "POST", body: pw }); setPwMsg(r.detail); setPw({ old_password: "", new_password: "" }); }
+    catch (x) { setPwErr(x.message); }
+  };
+  return (
+    <div className="container" style={{ maxWidth: 520 }}>
+      <h3>My profile</h3>
+      <div className="text-center mb-3">
+        {user.avatar ? <img src={user.avatar} alt="" width="110" height="110" className="rounded-circle" style={{ objectFit: "cover" }} />
+                     : <div style={{ fontSize: 80 }}>👤</div>}
+        <div className="fw-bold">{user.username} <span className="badge bg-success">{user.role}</span></div>
+      </div>
+      <Alert msg={err} /><Alert msg={msg} type="success" />
+      <form onSubmit={save} className="mb-4">
+        <label className="form-label small mb-0">Email</label>
+        <input className="form-control mb-2" type="email" value={f.email} onChange={set("email")} required />
+        <label className="form-label small mb-0">Phone (one number per account)</label>
+        <input className="form-control mb-2" value={f.phone} onChange={set("phone")} required />
+        <label className="form-label small mb-0">Location</label>
+        <input className="form-control mb-2" value={f.location} onChange={set("location")} />
+        <label className="form-label small mb-0">Profile photo</label>
+        <input className="form-control mb-3" type="file" accept="image/*" onChange={e => setImg(e.target.files[0])} />
+        <button className="btn btn-success w-100">Save changes</button>
+      </form>
+      <h5>Change password</h5><Alert msg={pwErr} /><Alert msg={pwMsg} type="success" />
+      <form onSubmit={changePw}>
+        <input className="form-control mb-2" type="password" placeholder="Current password" value={pw.old_password} onChange={e => setPw({ ...pw, old_password: e.target.value })} required />
+        <input className="form-control mb-2" type="password" placeholder="New password (min 6)" value={pw.new_password} onChange={e => setPw({ ...pw, new_password: e.target.value })} required />
+        <button className="btn btn-outline-success w-100">Change password</button>
+      </form>
+    </div>
+  );
+}
 export default function App() {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
@@ -306,7 +390,7 @@ export default function App() {
   if (!ready) return null;
   const guard = (role, el) => (user?.role === role ? el : <Navigate to="/login" />);
   return (
-    <Ctx.Provider value={{ user, login, logout, cart, setCart, addToCart }}>
+    <Ctx.Provider value={{ user, setUser, login, logout, cart, setCart, addToCart }}>
       <Navbar />
       <Routes>
         
@@ -317,6 +401,9 @@ export default function App() {
         <Route path="/cart" element={guard("buyer", <Cart />)} />
         <Route path="/orders" element={guard("buyer", <Orders />)} />
         <Route path="/dashboard" element={guard("farmer", <Dashboard />)} />
+        <Route path="/forgot" element={<ForgotPassword />} />
+        <Route path="/reset/:uid/:token" element={<ResetPassword />} />
+        <Route path="/profile" element={user ? <Profile /> : <Navigate to="/login" />} />
       </Routes>
       <footer className="text-center text-muted py-4 mt-5 border-top small">
   © 2026 MkulimaConnect · Connecting farmers to buyers

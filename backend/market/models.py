@@ -7,6 +7,7 @@ class Profile(models.Model):
     role = models.CharField(max_length=10, choices=ROLES)
     phone = models.CharField(max_length=15, blank=True)
     location = models.CharField(max_length=100, blank=True)
+    avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
     def __str__(self): return f"{self.user.username} ({self.role})"
 
 class Product(models.Model):
@@ -27,10 +28,14 @@ class Product(models.Model):
 
 class Order(models.Model):
     STATUS = [("pending", "Pending"), ("paid", "Paid"), ("failed", "Failed")]
+    DELIVERY = [("pickup", "Pickup"), ("delivery", "Delivery")]
     buyer = models.ForeignKey(User, on_delete=models.CASCADE, related_name="orders")
     phone = models.CharField(max_length=15)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     status = models.CharField(max_length=10, choices=STATUS, default="pending")
+    delivery_method = models.CharField(max_length=10, choices=DELIVERY, default="pickup")
+    delivery_address = models.CharField(max_length=200, blank=True)
+    delivery_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     created = models.DateTimeField(auto_now_add=True)
     class Meta: ordering = ["-created"]
 

@@ -60,3 +60,14 @@ MPESA = {
     "BASE_URL": os.environ.get("MPESA_BASE_URL", "https://sandbox.safaricom.co.ke"),
     "CALLBACK_URL": os.environ.get("MPESA_CALLBACK_URL", ""),
 }
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "MkulimaConnect <noreply@mkulimaconnect.local>")
+if os.environ.get("EMAIL_HOST_USER"):
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+    EMAIL_PORT = 587
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = os.environ["EMAIL_HOST_USER"]
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"  # prints emails in the terminal
