@@ -34,4 +34,5 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     class Meta:
         model = Order
-        fields = ["id", "phone", "total", "status", "created", "items"]
+        fields = ["id", "phone", "total", "status", "created", "items",
+                  "delivery_method", "delivery_address", "delivery_fee"]

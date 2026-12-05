@@ -86,6 +86,38 @@ function Market() {
   );
 }
 
+function Home() {
+  const { user } = useApp();
+  const steps = [
+    ["👩🏾‍🌾", "Farmers list produce", "Add what you harvested, with price, quantity and photos."],
+    ["🛒", "Buyers order directly", "Search by crop and location and skip the middleman."],
+    ["📲", "Pay with M-Pesa", "Secure STK Push payment, and the farmer sees the sale instantly."],
+  ];
+  return (
+    <>
+      <div className="bg-success text-white text-center py-5 mb-5" style={{ marginTop: -24 }}>
+        <div className="container py-4">
+          <h1 className="display-5 fw-bold">Fresh from the farm, fair for everyone</h1>
+          <p className="lead mb-4">Buy produce straight from farmers. No middlemen. Pay with M-Pesa.</p>
+          <Link className="btn btn-light btn-lg me-2" to="/market">Browse produce</Link>
+          {!user && <Link className="btn btn-outline-light btn-lg" to="/register">Join as a farmer</Link>}
+        </div>
+      </div>
+      <div className="container mb-5">
+        <h3 className="text-center mb-4">How it works</h3>
+        <div className="row g-3 text-center">
+          {steps.map(([icon, title, text]) => (
+            <div className="col-md-4" key={title}>
+              <div className="card h-100 shadow-sm"><div className="card-body">
+                <div style={{ fontSize: 44 }}>{icon}</div><h5>{title}</h5><p className="text-muted mb-0">{text}</p>
+              </div></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
 function Login() {
   const { login } = useApp(); const nav = useNavigate();
   const [f, setF] = useState({ username: "", password: "" }); const [err, setErr] = useState("");
@@ -125,12 +157,16 @@ function Register() {
 function Cart() {
   const { cart, setCart, user } = useApp(); const nav = useNavigate();
   const [phone, setPhone] = useState(user?.phone || ""); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const [method, setMethod] = useState("pickup"); const [address, setAddress] = useState("");
+  const DELIVERY_FEE = 150;
+  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const fee = method === "delivery" ? DELIVERY_FEE : 0;
+  const total = subtotal + fee;
   const upd = (id, qty) => setCart(cart.map(i => i.id === id ? { ...i, qty: Math.max(1, Math.min(i.quantity, +qty || 1)) } : i));
   const checkout = async () => {
     setErr(""); setBusy(true);
     try {
-      const order = await api("/orders/", { method: "POST", body: { phone, items: cart.map(i => ({ product: i.id, quantity: i.qty })) } });
+      const order = await api("/orders/", { method: "POST", body: { phone, delivery_method: method, delivery_address: address, items: cart.map(i => ({ product: i.id, quantity: i.qty })) } });
       const r = await api(`/orders/${order.id}/pay/`, { method: "POST" });
       setMsg(r.detail);
       for (let n = 0; n < 20; n++) {
@@ -142,7 +178,7 @@ function Cart() {
       throw new Error("Payment not confirmed yet. Check My Orders shortly.");
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
-  if (!cart.length) return <div className="container"><p>Your cart is empty. <Link to="/">Browse the market</Link></p></div>;
+  if (!cart.length) return <div className="container"><p>Your cart is empty. <Link to="/market">Browse the market</Link></p></div>;
   return (
     <div className="container">
       <h3>Your cart</h3><Alert msg={err} /><Alert msg={msg} type="info" />
@@ -157,13 +193,26 @@ function Cart() {
           </li>
         ))}
       </ul>
+      <div className="card mb-3"><div className="card-body">
+        <h6>How do you want to receive it?</h6>
+        <div className="form-check">
+          <input className="form-check-input" type="radio" id="pickup" checked={method === "pickup"} onChange={() => setMethod("pickup")} />
+          <label className="form-check-label" htmlFor="pickup">🏪 Pickup from the farm (free)</label>
+        </div>
+        <div className="form-check mb-2">
+          <input className="form-check-input" type="radio" id="delivery" checked={method === "delivery"} onChange={() => setMethod("delivery")} />
+          <label className="form-check-label" htmlFor="delivery">🚚 Delivery (+KES {DELIVERY_FEE})</label>
+        </div>
+        {method === "delivery" && <input className="form-control" placeholder="Delivery address (town, estate, landmark)" value={address} onChange={e => setAddress(e.target.value)} />}
+      </div></div>
+      <div className="text-muted">Subtotal: KES {subtotal.toFixed(2)}</div>
+      {fee > 0 && <div className="text-muted">Delivery: KES {fee.toFixed(2)}</div>}
       <h5>Total: KES {total.toFixed(2)}</h5>
       <input className="form-control my-2" style={{ maxWidth: 300 }} placeholder="M-Pesa phone (07XXXXXXXX)" value={phone} onChange={e => setPhone(e.target.value)} />
-      <button className="btn btn-success" disabled={busy || !phone} onClick={checkout}>{busy ? "Waiting for payment…" : "Pay with M-Pesa"}</button>
+      <button className="btn btn-success" disabled={busy || !phone || (method === "delivery" && !address.trim())} onClick={checkout}>{busy ? "Waiting for payment…" : "Pay with M-Pesa"}</button>
     </div>
   );
 }
-
 function Orders() {
   const [orders, setOrders] = useState([]);
   useEffect(() => { api("/orders/").then(setOrders); }, []);
@@ -173,7 +222,7 @@ function Orders() {
         <div className="card mb-2" key={o.id}><div className="card-body">
           <div className="d-flex justify-content-between"><strong>Order #{o.id}</strong>
             <span className={`badge bg-${o.status === "paid" ? "success" : o.status === "failed" ? "danger" : "warning"}`}>{o.status}</span></div>
-          {o.items.map((i, k) => <div key={k} className="small">{i.product_name} × {i.quantity} @ KES {i.price}</div>)}
+          {o.items.map((i, k) => <div key={k} className="small">{i.product_name} × {i.quantity} @ KES {i.price}</div>)}          <div className="small text-muted">{o.delivery_method === "delivery" ? `🚚 Delivery to ${o.delivery_address} (+KES ${o.delivery_fee})` : "🏪 Pickup from the farm"}</div>
           <div className="fw-bold mt-1">KES {o.total}</div>
         </div></div>
       ))}
@@ -228,8 +277,9 @@ function Dashboard() {
       </table></div>
       <h5>Paid orders</h5>
       <div className="table-responsive"><table className="table table-sm bg-white">
-        <thead><tr><th>Order</th><th>Buyer</th><th>Phone</th><th>Product</th><th>Qty</th><th>Amount</th></tr></thead>
-        <tbody>{sales.rows.map((r, i) => <tr key={i}><td>#{r.order}</td><td>{r.buyer}</td><td>{r.phone}</td><td>{r.product}</td><td>{r.quantity}</td><td>KES {r.amount}</td></tr>)}</tbody>
+        <thead><tr><th>Order</th><th>Buyer</th><th>Phone</th><th>Product</th><th>Qty</th><th>Amount</th><th>Delivery</th></tr></thead>
+        <tbody>{sales.rows.map((r, i) => <tr key={i}><td>#{r.order}</td><td>{r.buyer}</td><td>{r.phone}</td><td>{r.product}</td><td>{r.quantity}</td><td>KES {r.amount}</td>
+          <td>{r.delivery_method === "delivery" ? `🚚 ${r.delivery_address}` : "🏪 Pickup"}</td></tr>)}</tbody>
       </table></div>
     </div>
   );
@@ -259,13 +309,18 @@ export default function App() {
     <Ctx.Provider value={{ user, login, logout, cart, setCart, addToCart }}>
       <Navbar />
       <Routes>
-        <Route path="/" element={<Market />} />
+        
+        <Route path="/" element={<Home />} />
+        <Route path="/market" element={<Market />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/cart" element={guard("buyer", <Cart />)} />
         <Route path="/orders" element={guard("buyer", <Orders />)} />
         <Route path="/dashboard" element={guard("farmer", <Dashboard />)} />
       </Routes>
+      <footer className="text-center text-muted py-4 mt-5 border-top small">
+  © 2026 MkulimaConnect · Connecting farmers to buyers
+</footer>
     </Ctx.Provider>
   );
 }
