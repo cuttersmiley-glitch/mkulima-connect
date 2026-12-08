@@ -172,8 +172,9 @@ function Cart() {
       const order = await api("/orders/", { method: "POST", body: { phone, delivery_method: method, delivery_address: address, items: cart.map(i => ({ product: i.id, quantity: i.qty })) } });
       const r = await api(`/orders/${order.id}/pay/`, { method: "POST" });
       setMsg(r.detail);
-      for (let n = 0; n < 20; n++) {
-        await new Promise(r => setTimeout(r, 3000));
+        for (let n = 0; n < 20; n++) {
+        await new Promise(r => setTimeout(r, 5000));
+        try { await api(`/orders/${order.id}/verify/`, { method: "POST" }); } catch {}
         const list = await api("/orders/"); const o = list.find(x => x.id === order.id);
         if (o.status === "paid") { setCart([]); nav("/orders"); return; }
         if (o.status === "failed") throw new Error("Payment failed or was cancelled.");
@@ -218,7 +219,17 @@ function Cart() {
 }
 function Orders() {
   const [orders, setOrders] = useState([]);
-  useEffect(() => { api("/orders/").then(setOrders); }, []);
+  useEffect(() => {
+    (async () => {
+      let list = await api("/orders/");
+      const pending = list.filter(o => o.status === "pending");
+      if (pending.length) {
+        await Promise.all(pending.map(o => api(`/orders/${o.id}/verify/`, { method: "POST" }).catch(() => {})));
+        list = await api("/orders/");
+      }
+      setOrders(list);
+    })();
+  }, []);
   return (
     <div className="container"><h3>My orders</h3>
       {orders.map(o => (

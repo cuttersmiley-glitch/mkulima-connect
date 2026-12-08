@@ -15,6 +15,7 @@ urlpatterns = [
     path("password-reset/confirm/", views.password_reset_confirm),
     path("orders/", views.orders),
     path("orders/<int:pk>/pay/", views.pay),
+    path("orders/<int:pk>/verify/", views.verify_payment),
     path("mpesa/callback/", views.mpesa_callback),
     path("farmer/orders/", views.farmer_orders),
 ]

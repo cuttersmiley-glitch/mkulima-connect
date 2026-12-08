@@ -237,3 +237,22 @@ def farmer_orders(request):
              "quantity": i.quantity, "amount": i.price * i.quantity, "date": i.order.created,
              "delivery_method": i.order.delivery_method, "delivery_address": i.order.delivery_address} for i in items]
     return Response({"earnings": earnings, "rows": rows})
+
+@api_view(["POST"])
+def verify_payment(request, pk):
+    order = get_object_or_404(Order, pk=pk, buyer=request.user)
+    if order.status != "pending":
+        return Response({"status": order.status})
+    payment = order.payments.filter(status="pending").order_by("-created").first()
+    if not payment or payment.checkout_request_id.startswith("SIM-"):
+        return Response({"status": order.status})
+    try:
+        res = mpesa.stk_query(payment.checkout_request_id)
+    except Exception:
+        return Response({"status": order.status})
+    code = res.get("ResultCode")
+    if code is not None:
+        complete_payment(payment, "VERIFIED" if str(code) == "0" else "",
+                         str(code) == "0", res.get("ResultDesc", ""))
+    order.refresh_from_db()
+    return Response({"status": order.status})
