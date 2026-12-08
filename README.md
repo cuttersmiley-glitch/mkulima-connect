@@ -1,38 +1,28 @@
-# MkulimaConnect – Farm-to-Market Platform (React + Django + M-Pesa)
+# MkulimaConnect – Farm-to-Market Platform
 
-## 1. Backend (terminal 1)
-```
-cd backend
-python -m venv venv
-venv\Scripts\activate          # Windows  (Mac/Linux: source venv/bin/activate)
-pip install -r requirements.txt
-python manage.py makemigrations market
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
-```
-API: http://localhost:8000/api/  ·  Swagger docs: http://localhost:8000/api/docs/  ·  Admin: http://localhost:8000/admin/
+Farmers in Kisii list produce; buyers order directly and pay with M-Pesa (no middlemen).
 
-## 2. Frontend (terminal 2)
-```
-cd frontend
-npm install
-npm run dev
-```
-Open http://localhost:5173
+**Live app:** https://dashboard.render.com/static/srv-dc9uuj59el5s73fmedk0
+**API docs:** https://dashboard.render.com/web/srv-dc9tthbm8hqs739m3uvg
+**Author:** Meshack kemboi
 
-## 3. Try it
-1. Register one **farmer** and one **buyer** (use two browsers or log out between).
-2. Farmer: Dashboard → add produce.
-3. Buyer: Market → Add to cart → Cart → Pay with M-Pesa.
-By default `MPESA_SIMULATE=1`, so payment succeeds instantly without Daraja keys.
+## Features
+- Farmer and buyer accounts (JWT login), unique phone and email per member
+- Farmers add, edit and delete produce with photos; buyers search and filter by crop and location
+- Cart, pickup or delivery at checkout, M-Pesa STK Push payment with callback confirmation
+- Farmer dashboard (earnings, paid orders, delivery details); buyer order history
+- Profile page (edit details, photo, change password) and forgot-password by email
+- Django admin with filters and a 4% platform fee per paid order
 
-## 4. Real M-Pesa (sandbox) – YOUR part
-1. Create an app at https://developer.safaricom.co.ke → get Consumer Key & Secret, Lipa Na M-Pesa passkey.
-2. Expose your backend publicly (e.g. `ngrok http 8000`) for the callback URL.
-3. Set env vars (see backend/.env.example), including `MPESA_SIMULATE=0`, then restart Django.
-Never commit real keys to GitHub.
+## Tech stack
+React, Bootstrap, Django, Django REST Framework, PostgreSQL, M-Pesa Daraja API, Cloudinary, Brevo, Git/GitHub, Render
 
-## 5. Deploy (Week 10)
-Backend: Render/Railway (set SECRET_KEY, DEBUG=0, ALLOWED_HOSTS, DATABASE_URL, MPESA_*).
-Frontend: Vercel/Netlify (set VITE_API_URL to your backend /api URL).
+## Run locally
+Backend: `cd backend`, create a venv, `pip install -r requirements.txt`, `python manage.py migrate`, `python manage.py runserver`
+Frontend: `cd frontend`, `npm install`, `npm run dev` (open http://localhost:5173)
+
+Environment variables (never commit real keys): see `backend/.env.example`.
+M-Pesa runs in simulation by default (`MPESA_SIMULATE=1`); set Daraja keys and `MPESA_SIMULATE=0` for the sandbox.
+
+## Future development
+PWA / mobile app, SMS alerts to farmers, ratings and reviews, price trend charts, B2C payouts to farmers, expansion to other counties.
