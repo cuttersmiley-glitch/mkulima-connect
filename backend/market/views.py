@@ -241,18 +241,18 @@ def farmer_orders(request):
 @api_view(["POST"])
 def verify_payment(request, pk):
     order = get_object_or_404(Order, pk=pk, buyer=request.user)
-    if order.status != "pending":
-        return Response({"status": order.status})
-    payment = order.payments.filter(status="pending").order_by("-created").first()
-    if not payment or payment.checkout_request_id.startswith("SIM-"):
-        return Response({"status": order.status})
-    try:
-        res = mpesa.stk_query(payment.checkout_request_id)
-    except Exception:
-        return Response({"status": order.status})
-    code = res.get("ResultCode")
-    if code is not None:
-        complete_payment(payment, "VERIFIED" if str(code) == "0" else "",
-                         str(code) == "0", res.get("ResultDesc", ""))
-    order.refresh_from_db()
-    return Response({"status": order.status})
+    payment = order.payments.order_by("-created").first()
+    if (order.status == "pending" and payment and payment.status == "pending"
+            and not payment.checkout_request_id.startswith("SIM-")):
+        try:
+            res = mpesa.stk_query(payment.checkout_request_id)
+            code = res.get("ResultCode")
+            # 4999 means "still processing": keep waiting instead of failing
+            if code is not None and str(code) != "4999":
+                complete_payment(payment, "VERIFIED" if str(code) == "0" else "",
+                                 str(code) == "0", res.get("ResultDesc", ""))
+                order.refresh_from_db()
+                payment.refresh_from_db()
+        except Exception:
+            pass
+    return Response({"status": order.status, "detail": payment.result_desc if payment else ""})

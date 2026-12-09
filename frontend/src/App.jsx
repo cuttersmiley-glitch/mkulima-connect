@@ -174,10 +174,10 @@ function Cart() {
       setMsg(r.detail);
         for (let n = 0; n < 20; n++) {
         await new Promise(r => setTimeout(r, 5000));
-        try { await api(`/orders/${order.id}/verify/`, { method: "POST" }); } catch {}
-        const list = await api("/orders/"); const o = list.find(x => x.id === order.id);
-        if (o.status === "paid") { setCart([]); nav("/orders"); return; }
-        if (o.status === "failed") throw new Error("Payment failed or was cancelled.");
+        let v = {};
+        try { v = await api(`/orders/${order.id}/verify/`, { method: "POST" }); } catch {}
+        if (v.status === "paid") { setCart([]); nav("/orders"); return; }
+        if (v.status === "failed") throw new Error(v.detail ? `Payment failed: ${v.detail}` : "Payment failed or was cancelled.");
       }
       throw new Error("Payment not confirmed yet. Check My Orders shortly.");
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
