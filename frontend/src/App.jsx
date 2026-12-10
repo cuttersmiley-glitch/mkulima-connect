@@ -120,6 +120,18 @@ function Home() {
     </>
   );
 }
+
+function PasswordInput({ value, onChange, placeholder, className = "mb-2", ...rest }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className={`input-group ${className}`}>
+      <input className="form-control" type={show ? "text" : "password"} placeholder={placeholder}
+        value={value} onChange={onChange} {...rest} />
+      <button type="button" className="btn btn-outline-secondary" onClick={() => setShow(!show)}
+        aria-label={show ? "Hide password" : "Show password"}>{show ? "🙈" : "👁️"}</button>
+    </div>
+  );
+}
 function Login() {
   const { login } = useApp(); const nav = useNavigate();
   const [f, setF] = useState({ username: "", password: "" }); const [err, setErr] = useState("");
@@ -129,7 +141,7 @@ function Login() {
       <h3>Login</h3><Alert msg={err} />
       <form onSubmit={submit}>
         <input className="form-control mb-2" placeholder="Username" value={f.username} onChange={e => setF({ ...f, username: e.target.value })} required />
-        <input className="form-control mb-3" type="password" placeholder="Password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} required />
+        <PasswordInput className="mb-3" placeholder="Password" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} required />
         <button className="btn btn-success w-100">Login</button>
       </form>      <div className="mt-3 text-center"><Link to="/forgot">Forgot password?</Link></div>
     </div>
@@ -148,7 +160,7 @@ function Register() {
         <select className="form-select mb-2" value={f.role} onChange={set("role")}><option value="buyer">I want to buy produce</option><option value="farmer">I am a farmer</option></select>
         <input className="form-control mb-2" placeholder="Username" value={f.username} onChange={set("username")} required />
         <input className="form-control mb-2" type="email" placeholder="Email (for password reset)" value={f.email} onChange={set("email")} required />
-        <input className="form-control mb-2" type="password" placeholder="Password (min 6)" value={f.password} onChange={set("password")} required />
+        <PasswordInput placeholder="Password (min 6)" value={f.password} onChange={set("password")} required />
         <input className="form-control mb-2" placeholder="Phone (07XXXXXXXX)" value={f.phone} onChange={set("phone")} required />
         <input className="form-control mb-3" placeholder="Location (e.g. Kisii)" value={f.location} onChange={set("location")} />
         <button className="btn btn-success w-100">Register</button>
@@ -327,7 +339,7 @@ function ResetPassword() {
     <div className="container" style={{ maxWidth: 420 }}>
       <h3>Set a new password</h3><Alert msg={err} /><Alert msg={msg} type="success" />
       <form onSubmit={submit}>
-        <input className="form-control mb-3" type="password" placeholder="New password (min 6)" value={pw} onChange={e => setPw(e.target.value)} required />
+        <PasswordInput className="mb-3" placeholder="New password (min 6)" value={pw} onChange={e => setPw(e.target.value)} required />
         <button className="btn btn-success w-100">Save password</button>
       </form>
     </div>
@@ -373,8 +385,8 @@ function Profile() {
       </form>
       <h5>Change password</h5><Alert msg={pwErr} /><Alert msg={pwMsg} type="success" />
       <form onSubmit={changePw}>
-        <input className="form-control mb-2" type="password" placeholder="Current password" value={pw.old_password} onChange={e => setPw({ ...pw, old_password: e.target.value })} required />
-        <input className="form-control mb-2" type="password" placeholder="New password (min 6)" value={pw.new_password} onChange={e => setPw({ ...pw, new_password: e.target.value })} required />
+        <PasswordInput placeholder="Current password" value={pw.old_password} onChange={e => setPw({ ...pw, old_password: e.target.value })} required />
+        <PasswordInput placeholder="New password (min 6)" value={pw.new_password} onChange={e => setPw({ ...pw, new_password: e.target.value })} required />
         <button className="btn btn-outline-success w-100">Change password</button>
       </form>
     </div>
